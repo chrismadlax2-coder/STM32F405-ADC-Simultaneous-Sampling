@@ -7,9 +7,10 @@ extern "C" {
 
 #include "main.h"
 
-#define LOGGER_CONFIG_FILE     "0:/adc_config.txt"
-#define LOGGER_HEADER_SIZE     1024U
-#define LOGGER_DEFAULT_RATE_HZ 100U
+#define LOGGER_CONFIG_FILE         "0:/adc_config.txt"
+#define LOGGER_HEADER_SIZE         1024U
+#define LOGGER_DEFAULT_RATE_HZ     100U
+#define LOGGER_ERR_USB_HOST_ACTIVE 0x600U
 
 typedef enum
 {

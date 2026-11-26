@@ -52,7 +52,18 @@ int main(void)
             }
             else
             {
-                (void)Logger_StartSampling();
+                HAL_StatusTypeDef st = Logger_StartSampling();
+                if (st == HAL_BUSY)
+                {
+                    /* Foolproof visual feedback: 2 quick LED off-blinks to signal USB-PC lock */
+                    for (int i = 0; i < 2; i++)
+                    {
+                        HAL_GPIO_WritePin(LED_GPIO_PORT, LED_PIN, GPIO_PIN_RESET);
+                        HAL_Delay(100);
+                        HAL_GPIO_WritePin(LED_GPIO_PORT, LED_PIN, GPIO_PIN_SET);
+                        HAL_Delay(100);
+                    }
+                }
             }
         }
 

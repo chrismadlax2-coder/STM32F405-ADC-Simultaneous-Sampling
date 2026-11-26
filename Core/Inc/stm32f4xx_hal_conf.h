@@ -12,6 +12,7 @@ extern "C" {
 #define HAL_DMA_MODULE_ENABLED
 #define HAL_FLASH_MODULE_ENABLED
 #define HAL_GPIO_MODULE_ENABLED
+#define HAL_PCD_MODULE_ENABLED
 #define HAL_PWR_MODULE_ENABLED
 #define HAL_RCC_MODULE_ENABLED
 #define HAL_SD_MODULE_ENABLED
@@ -49,7 +50,7 @@ extern "C" {
 
 /* ########################### System Configuration ######################### */
 #define VDD_VALUE                    3300U
-#define TICK_INT_PRIORITY            0x0FU
+#define TICK_INT_PRIORITY            0x00U
 #define USE_RTOS                     0U
 #define PREFETCH_ENABLE              1U
 #define INSTRUCTION_CACHE_ENABLE     1U
@@ -57,6 +58,7 @@ extern "C" {
 
 /* ################## Register callback feature ############################# */
 #define USE_HAL_ADC_REGISTER_CALLBACKS  0U
+#define USE_HAL_PCD_REGISTER_CALLBACKS  0U
 #define USE_HAL_SD_REGISTER_CALLBACKS   0U
 #define USE_HAL_TIM_REGISTER_CALLBACKS  0U
 #define USE_HAL_UART_REGISTER_CALLBACKS 0U
@@ -82,6 +84,9 @@ extern "C" {
 #endif
 #ifdef HAL_PWR_MODULE_ENABLED
   #include "stm32f4xx_hal_pwr.h"
+#endif
+#ifdef HAL_PCD_MODULE_ENABLED
+  #include "stm32f4xx_hal_pcd.h"
 #endif
 #ifdef HAL_SD_MODULE_ENABLED
   #include "stm32f4xx_hal_sd.h"

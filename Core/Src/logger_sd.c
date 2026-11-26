@@ -1,5 +1,6 @@
 #include "logger_sd.h"
 #include "adc_sync.h"
+#include "usb_device.h"
 #include "ff.h"
 #include <ctype.h>
 #include <stdio.h>
@@ -393,7 +394,10 @@ HAL_StatusTypeDef Logger_InitOnBoot(void)
     g_logger_status.last_error             = 0U;
     g_logger_status.state                  = LOGGER_STATE_STOPPED;
 
-    printf("[BOOT] Ready (V2 159KB SRAM+CCMRAM + f_expand)! Config %s (%s) -> %lu Hz\r\n",
+    /* Expose SD card to PC via built-in USB port while idle/stopped */
+    USB_MSC_Attach();
+
+    printf("[BOOT] Ready (USB MSC active while stopped)! Config %s (%s) -> %lu Hz\r\n",
            LOGGER_CONFIG_FILE,
            created ? "created default" : "loaded",
            (unsigned long)rate_hz);
@@ -406,6 +410,7 @@ HAL_StatusTypeDef Logger_SetConfigRate(uint32_t rate_hz)
     {
         return HAL_BUSY;
     }
+    USB_MSC_Detach();
     if (mount_sd() != HAL_OK)
     {
         g_logger_status.state = LOGGER_STATE_ERROR;
@@ -423,6 +428,7 @@ HAL_StatusTypeDef Logger_SetConfigRate(uint32_t rate_hz)
     g_logger_status.sample_rate_hz = snapped;
     g_logger_status.last_error     = 0U;
     g_logger_status.state          = LOGGER_STATE_STOPPED;
+    USB_MSC_Attach();
     return HAL_OK;
 }
 
@@ -432,6 +438,17 @@ HAL_StatusTypeDef Logger_StartSampling(void)
     {
         return HAL_OK;
     }
+
+    /* Safety interlock: block starting recording while connected to a PC USB host */
+    if (USB_MSC_IsHostConnected())
+    {
+        g_logger_status.last_error = LOGGER_ERR_USB_HOST_ACTIVE;
+        printf("[BLOCKED] Board is connected to PC via USB! Disconnect from PC before recording.\r\n");
+        return HAL_BUSY;
+    }
+
+    /* Detach USB Mass Storage BEFORE STM32 mounts FatFs (prevents FAT corruption!) */
+    USB_MSC_Detach();
 
     g_logger_status.last_error      = 0U;
     g_logger_status.total_frames    = 0U;
@@ -604,6 +621,10 @@ HAL_StatusTypeDef Logger_StopSampling(void)
     }
 
     g_logger_status.state = LOGGER_STATE_STOPPED;
+
+    /* Re-attach USB Mass Storage so PC immediately sees the newly written adc_XXXX.bin */
+    USB_MSC_Attach();
+
     printf("[STOP] Saved %s: %lu frames (%lu bytes, dropped=%lu, prealloc=%lu MB)\r\n",
            (const char *)g_logger_status.active_filename,
            (unsigned long)g_logger_status.total_frames,

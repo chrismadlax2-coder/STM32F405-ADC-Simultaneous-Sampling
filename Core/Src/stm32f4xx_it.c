@@ -3,6 +3,8 @@
 #include "adc_sync.h"
 #include "sdio.h"
 
+extern PCD_HandleTypeDef hpcd_USB_OTG_FS;
+
 void NMI_Handler(void)
 {
     while (1)
@@ -73,4 +75,9 @@ void DMA2_Stream6_IRQHandler(void)
 void SDIO_IRQHandler(void)
 {
     HAL_SD_IRQHandler(&hsd);
+}
+
+void OTG_FS_IRQHandler(void)
+{
+    HAL_PCD_IRQHandler(&hpcd_USB_OTG_FS);
 }
