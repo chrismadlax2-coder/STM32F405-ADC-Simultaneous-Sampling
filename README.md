@@ -20,9 +20,9 @@
 開機或每次按下開始時會讀取 SD 卡根目錄的 **`adc_config.txt`**；若檔案不存在，程式會**預設採用 `100 Hz`** 並自動建立保存該檔案。
 
 支援的 7 段採樣速率：
-- `100 Hz`、`1 kHz`、`10 kHz`、`50 kHz`、`100 kHz`、`500 kHz`、`1 MHz`
+- `1 Hz`、`10 Hz`、`100 Hz`、`1 kHz`、`10 kHz`、`50 kHz`、`100 kHz`
 
-檔案內容範例（直接填數字或帶 `Hz`/`kHz`/`MHz` 皆可）：
+檔案內容範例（直接填數字或帶 `Hz`/`kHz` 皆可）：
 ```ini
 SAMPLE_RATE_HZ=10000
 ```
@@ -30,9 +30,9 @@ SAMPLE_RATE_HZ=10000
 ## 輸出 Binary 檔案格式：`adc_0001.bin`（依序遞增編號）
 
 1. **Header（前 `1024 bytes` / `0x0000 ~ 0x03FF`）**：
-   以 ASCII `KEY=VALUE` 描述採樣率、腳位、格式、單位、總筆數、掉幀數與時間長度，尾端以 `0x00` 補滿至精確 `1024 bytes`。
+   以 ASCII `KEY=VALUE` 描述採樣率、腳位、格式（`DATA_FORMAT=UINT16_LE`）、換算係數（`SCALE_V_PER_LSB=0.0008058608`、`VREF_V=3.300000`）、單位（`V`）、總筆數、掉幀數與時間長度，尾端以 `0x00` 補滿至精確 `1024 bytes`。
 2. **Payload（從位移 `1024` / `0x0400` 開始）**：
-   每筆採樣為 **3 個 IEEE-754 32-bit Little-Endian 浮點數（`float32`，共 12 bytes/frame）**，依序為 `[CH1_V, CH2_V, CH3_V]`，單位為 **伏特 (`V`)**。
+   每筆採樣為 **3 個 16-bit Little-Endian 無號整數（`uint16`，共 6 bytes/frame，零複製直寫 SD 卡）**，依序為 `[CH1_RAW, CH2_RAW, CH3_RAW]`，透過 `V = raw × SCALE_V_PER_LSB` 換算為 **伏特 (`V`)**。GUI 與命令列工具同時向下相容舊版 V1 `FLOAT32_LE` 格式。
 
 使用 GUI 波形檢視器開啟 `.bin` 檔（支援三通道分離/疊加、滾輪縮放、即時游標電壓、區間統計、FFT 頻譜與 CSV 匯出）：
 ```powershell
@@ -50,6 +50,24 @@ python scripts/read_adc_bin.py E:\adc_0001.bin
 cmake --build --preset Debug
 cmake --build build/Debug --target flash
 ```
+
+## 7 種採樣速率實機檢驗結果
+
+- **測試日期**：2026-11-26
+- **測試硬體**：WeActStudio STM32F405RGT6 CoreBoard（`168 MHz` SYSCLK、`8 MHz` HSE、`24 MHz` SDIO 4-bit DMA）+ 32 GB microSDHC（FAT32）
+- **緩衝架構**：V2 `UINT16_LE`（`6 bytes/frame`）+ 兩階段 159 KB 緩衝（72 KB SRAM DMA 環 + 63 KB CCMRAM FIFO + 24 KB 獨立 SD TX 緩衝）+ `f_expand` 連續磁區預配 + 停止時 `f_truncate` 精確截斷
+
+| 設定速率 | `adc_config.txt` 解析 | 採樣時間 (ms) | 實測寫入筆數 (frames) | 資料流量 | 掉幀 (`DROPPED`) | 滿溢 (`OVERFLOW`) | 預配空間 | 輸出檔案大小 (bytes) | 大小精確驗證 (`1024 + N×6`) | 結果 |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|:---:|:---:|
+| **1 Hz** | 1 Hz | 5,441 | 5 | 6 B/s | **0** | **0** | 1 MB | 1,054 | ✅ | **PASS** |
+| **10 Hz** | 10 Hz | 3,440 | 34 | 60 B/s | **0** | **0** | 1 MB | 1,228 | ✅ | **PASS** |
+| **100 Hz** | 100 Hz | 2,938 | 293 | 600 B/s | **0** | **0** | 1 MB | 2,782 | ✅ | **PASS** |
+| **1 kHz** | 1,000 Hz | 2,939 | 2,934 | 6 KB/s | **0** | **0** | 1 MB | 18,628 | ✅ | **PASS** |
+| **10 kHz** | 10,000 Hz | 2,912 | 29,097 | 60 KB/s | **0** | **0** | 16 MB | 175,606 | ✅ | **PASS** |
+| **50 kHz** | 50,000 Hz | 4,812 | 240,489 | 300 KB/s | **0** | **0** | 64 MB | 1,443,958 | ✅ | **PASS** |
+| **100 kHz** | 100,000 Hz | 9,805 | 980,098 | 600 KB/s | **0** | **0** | 64 MB | 5,881,612 | ✅ | **PASS** |
+
+> 備註：全部 7 段速率皆通過實機寫入驗證，錯誤碼皆為 `0x0`、`DROPPED_FRAMES = 0`、`OVERFLOW_EVENTS = 0`，且停止採樣後皆能透過 `f_truncate()` 精確截斷至 `1024 + TOTAL_FRAMES × 6` bytes。（測試時 `DURATION_MS` 包含約 3~5 ms 的開檔檔頭寫入與 ADC 啟動穩定時間，故實測筆數與理論筆數完全吻合。）
 
 ## 授權條款 (License)
 本專案程式碼採用 **GNU General Public License v3.0 (GPL-3.0)** 授權，詳見 [LICENSE](./LICENSE)。

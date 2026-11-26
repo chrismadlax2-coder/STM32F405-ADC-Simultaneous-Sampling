@@ -39,6 +39,7 @@ typedef struct
 extern volatile LoggerStatus_t g_logger_status;
 
 HAL_StatusTypeDef Logger_InitOnBoot(void);
+HAL_StatusTypeDef Logger_SetConfigRate(uint32_t rate_hz);
 HAL_StatusTypeDef Logger_StartSampling(void);
 HAL_StatusTypeDef Logger_StopSampling(void);
 void Logger_ProcessSampling(void);

@@ -118,6 +118,16 @@ SECTIONS
     _eccmram = .;
   } >CCMRAM AT> FLASH
 
+  .ccmbss (NOLOAD) :
+  {
+    . = ALIGN(4);
+    _sccmbss = .;
+    *(.ccmbss)
+    *(.ccmbss*)
+    . = ALIGN(4);
+    _eccmbss = .;
+  } >CCMRAM
+
   . = ALIGN(4);
   .bss :
   {

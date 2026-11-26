@@ -84,12 +84,29 @@ def parse_adc_bin(file_path: str | Path) -> AdcRecording:
         raise ValueError(f"非預期檔案格式 MAGIC={meta['MAGIC']}")
 
     sample_rate = float(meta.get("SAMPLE_RATE_HZ", "100"))
+    data_fmt = meta.get("DATA_FORMAT", "FLOAT32_LE").upper()
     payload = raw[HEADER_SIZE:]
-    valid_bytes = (len(payload) // FRAME_BYTES) * FRAME_BYTES
-    if valid_bytes == 0:
-        volts = np.empty((0, 3), dtype=np.float32)
+
+    if data_fmt == "UINT16_LE":
+        frame_bytes = 6  # 3 channels x uint16 (2 bytes)
+        valid_bytes = (len(payload) // frame_bytes) * frame_bytes
+        if valid_bytes == 0:
+            volts = np.empty((0, 3), dtype=np.float32)
+        else:
+            if "SCALE_V_PER_LSB" in meta:
+                scale = np.float32(float(meta["SCALE_V_PER_LSB"]))
+            else:
+                vref = float(meta.get("VREF_V", "3.3"))
+                max_code = float(meta.get("ADC_MAX_CODE", "4095"))
+                scale = np.float32(vref / max_code)
+            raw_u16 = np.frombuffer(payload[:valid_bytes], dtype="<u2").reshape(-1, 3)
+            volts = (raw_u16 & np.uint16(0x0FFF)).astype(np.float32) * scale
     else:
-        volts = np.frombuffer(payload[:valid_bytes], dtype="<f4").reshape(-1, 3).copy()
+        valid_bytes = (len(payload) // FRAME_BYTES) * FRAME_BYTES
+        if valid_bytes == 0:
+            volts = np.empty((0, 3), dtype=np.float32)
+        else:
+            volts = np.frombuffer(payload[:valid_bytes], dtype="<f4").reshape(-1, 3).copy()
 
     return AdcRecording(
         path=path,
@@ -164,15 +181,16 @@ def compute_fft_dbv(y: np.ndarray, fs: float) -> Tuple[np.ndarray, np.ndarray]:
 
 
 def build_demo_bin(target_path: Path, sample_rate_hz: int = 10000, num_frames: int = 2000) -> Path:
-    """Create a valid demo .bin file matching the STM32F405 firmware format for quick UI testing."""
+    """Create a valid V2 (UINT16_LE) demo .bin file matching the STM32F405 firmware format."""
     t = np.arange(num_frames, dtype=np.float64) / sample_rate_hz
     ch1 = 1.65 + 1.20 * np.sin(2.0 * np.pi * 120.0 * t)
     ch2 = 1.65 + 0.90 * np.sin(2.0 * np.pi * 120.0 * t - 2.0 * np.pi / 3.0)
     ch3 = 1.65 + 0.60 * np.sign(np.sin(2.0 * np.pi * 60.0 * t)) * 0.8 + 0.05 * np.sin(2.0 * np.pi * 1000.0 * t)
-    volts = np.clip(np.column_stack([ch1, ch2, ch3]), 0.0, 3.3).astype("<f4")
+    volts = np.clip(np.column_stack([ch1, ch2, ch3]), 0.0, 3.3)
+    raw_u16 = np.round(volts * (4095.0 / 3.3)).astype("<u2")
 
     hdr = (
-        "MAGIC=STM32F405_ADC3CH_V1\n"
+        "MAGIC=STM32F405_ADC3CH_V2\n"
         "STATUS=COMPLETE\n"
         "BOARD=WeActStudio_STM32F405RGT6\n"
         "MODE=TRIPLE_REGULAR_SIMULTANEOUS\n"
@@ -182,10 +200,12 @@ def build_demo_bin(target_path: Path, sample_rate_hz: int = 10000, num_frames: i
         "CH3_PIN=PA2 (ADC3_IN2)\n"
         f"SAMPLE_RATE_HZ={sample_rate_hz}\n"
         "ADC_RESOLUTION_BITS=12\n"
+        "ADC_MAX_CODE=4095\n"
         "VREF_V=3.300000\n"
-        "DATA_FORMAT=FLOAT32_LE\n"
+        "SCALE_V_PER_LSB=0.0008058608\n"
+        "DATA_FORMAT=UINT16_LE\n"
         "DATA_UNIT=V\n"
-        "BYTES_PER_FRAME=12\n"
+        "BYTES_PER_FRAME=6\n"
         "HEADER_SIZE_BYTES=1024\n"
         f"TOTAL_FRAMES={num_frames}\n"
         "DROPPED_FRAMES=0\n"
@@ -195,7 +215,7 @@ def build_demo_bin(target_path: Path, sample_rate_hz: int = 10000, num_frames: i
         "END_HEADER\n"
     ).encode("ascii")
     hdr_padded = hdr + b"\x00" * (HEADER_SIZE - len(hdr))
-    target_path.write_bytes(hdr_padded + volts.tobytes())
+    target_path.write_bytes(hdr_padded + raw_u16.tobytes())
     return target_path
 
 

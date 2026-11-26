@@ -44,11 +44,16 @@ HAL_StatusTypeDef SDIO_SD_Init(void)
     return SDIO_SD_WaitCardReady(1000U);
 }
 
+__attribute__((weak)) void SDIO_WaitIdleHook(void)
+{
+}
+
 HAL_StatusTypeDef SDIO_SD_WaitCardReady(uint32_t timeout_ms)
 {
     uint32_t start = HAL_GetTick();
     while ((HAL_GetTick() - start) < timeout_ms)
     {
+        SDIO_WaitIdleHook();
         if (HAL_SD_GetCardState(&hsd) == HAL_SD_CARD_TRANSFER)
         {
             return HAL_OK;

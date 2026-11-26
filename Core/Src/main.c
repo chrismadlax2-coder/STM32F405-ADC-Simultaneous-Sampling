@@ -4,8 +4,9 @@
 
 UART_HandleTypeDef huart1;
 
-/* Optional SWD test command register: write 1 via J-Link to simulate a User Button press */
-volatile uint32_t g_swd_button_cmd __attribute__((used)) = 0U;
+/* Optional SWD test command registers for automated J-Link verification */
+volatile uint32_t g_swd_button_cmd  __attribute__((used)) = 0U;
+volatile uint32_t g_swd_set_rate_hz __attribute__((used)) = 0U;
 
 static void SystemClock_Config(void);
 static void GPIO_Init(void);
@@ -31,6 +32,14 @@ int main(void)
 
     while (1)
     {
+        /* 0. Optional SWD config update for automated rate testing */
+        if (g_swd_set_rate_hz != 0U)
+        {
+            uint32_t target_rate = g_swd_set_rate_hz;
+            g_swd_set_rate_hz = 0U;
+            (void)Logger_SetConfigRate(target_rate);
+        }
+
         /* 1. Process active sampling (DMA -> Float32 Volts -> SD card binary file) */
         Logger_ProcessSampling();
 

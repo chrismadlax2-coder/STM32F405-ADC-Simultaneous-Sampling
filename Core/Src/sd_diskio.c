@@ -35,6 +35,7 @@ static DRESULT wait_dma_flag(volatile uint8_t *flag, uint32_t timeout_ms)
     uint32_t start = HAL_GetTick();
     while (!(*flag) && !g_sd_dma_err)
     {
+        SDIO_WaitIdleHook();
         if ((HAL_GetTick() - start) >= timeout_ms)
         {
             return RES_ERROR;
