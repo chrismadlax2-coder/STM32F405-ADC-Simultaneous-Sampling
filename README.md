@@ -50,3 +50,11 @@ python scripts/read_adc_bin.py E:\adc_0001.bin
 cmake --build --preset Debug
 cmake --build build/Debug --target flash
 ```
+
+## 授權條款 (License)
+本專案程式碼採用 **GNU General Public License v3.0 (GPL-3.0)** 授權，詳見 [LICENSE](./LICENSE)。
+
+專案中所引用之第三方驅動與中介層維持其原始授權條款（皆與 GPL-3.0 相容）：
+- `Drivers/CMSIS`：Apache-2.0
+- `Drivers/STM32F4xx_HAL_Driver`：BSD-3-Clause
+- `Middlewares/Third_Party/FatFs`：FatFs / BSD-style License
