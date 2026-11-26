@@ -1,0 +1,18 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Cortex Debug (J-Link SWD)",
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceFolder}/build/Debug/weact_stm32f405_led.elf",
+            "request": "launch",
+            "type": "cortex-debug",
+            "servertype": "jlink",
+            "device": "STM32F405RG",
+            "interface": "swd",
+            "serverArgs": ["-speed", "400"],
+            "runToEntryPoint": "main",
+            "preLaunchTask": "CMake: Build (Debug)"
+        }
+    ]
+}

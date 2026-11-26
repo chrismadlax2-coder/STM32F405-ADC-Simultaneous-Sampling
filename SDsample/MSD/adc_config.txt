@@ -1,0 +1,5 @@
+# WeActStudio STM32F405 3-Channel Simultaneous ADC Config
+# Supported sample rates (Hz): 100, 1000, 10000, 50000, 100000, 500000, 1000000
+# You can also write: 100 Hz, 1 kHz, 10 kHz, 50 kHz, 100 kHz, 500 kHz, 1 MHz
+# Pins: CH1=PA0 (ADC1), CH2=PA1 (ADC2), CH3=PA2 (ADC3)
+SAMPLE_RATE_HZ=100 kHz

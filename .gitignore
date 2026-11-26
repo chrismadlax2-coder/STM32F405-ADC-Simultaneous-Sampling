@@ -1,0 +1,7 @@
+build/
+*.jlink
+.cache/
+__pycache__/
+*.py[cod]
+demo_adc_3ch.bin
+System Volume Information/
